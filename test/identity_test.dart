@@ -36,7 +36,9 @@ void main() {
     expect(identical(a, b), isTrue);
     expect(a.cover, startsWith('assets/photos/'));
     expect(a.thumbs.length, 3);
-    expect(StoreLook.forName("Macy's", slug: 'macy-s').brand.toARGB32(), 0xFFC8102E);
+    expect(StoreLook.forName("Macy's", slug: 'macy-s').brand.toARGB32(), 0xFFE21A2C);
+    expect(StoreLook.forName('Amazon', slug: 'amazon').button.toARGB32(), 0xFFFFD814);
+    expect(StoreLook.forName('Amazon', slug: 'amazon').official, isTrue);
   });
 
   test('image pack URLs: API fields are read and cards use the small version', () {

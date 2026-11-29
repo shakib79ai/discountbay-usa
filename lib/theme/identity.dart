@@ -82,15 +82,33 @@ const _palette = <Color>[
   Color(0xFF1E40AF), Color(0xFF7C2D12), Color(0xFF0B5563), Color(0xFF5B21B6), Color(0xFF065F46), Color(0xFF92400E),
 ];
 
-/// Real brand colours for the best-known stores (slug → colour, button text colour, photo).
-const _known = <String, (Color, Color, String)>{
-  'amazon': (Color(0xFF232F3E), Color(0xFF12203A), 'store_cover'),
-  'macy-s': (Color(0xFFC8102E), Colors.white, 'blackfriday'),
-  'ebay': (Color(0xFF0654BA), Colors.white, 'samsung'),
-};
+/// Official brand colours for well-known stores. Same table as the website and PWA.
+class _Brand {
+  const _Brand(this.brand, this.button, this.buttonText, this.name, this.tileBg, this.tileFg, [this.cover]);
+  final Color brand, button, buttonText, name, tileBg, tileFg;
+  final String? cover;
+}
 
-/// Amazon's buttons are orange with dark text; everyone else uses their brand colour.
-const _knownButton = <String, Color>{'amazon': Color(0xFFFFA41C)};
+const _w = Colors.white;
+const _brands = <String, _Brand>{
+  'amazon': _Brand(Color(0xFF232F3E), Color(0xFFFFD814), Color(0xFF0F1111), Color(0xFF232F3E), Color(0xFF232F3E), Color(0xFFFF9900), 'store_cover'),
+  'macy-s': _Brand(Color(0xFFE21A2C), Color(0xFFE21A2C), _w, Color(0xFFE21A2C), _w, Color(0xFFE21A2C), 'blackfriday'),
+  'ebay': _Brand(Color(0xFF0064D2), Color(0xFF0064D2), _w, Color(0xFF0064D2), _w, Color(0xFF0064D2), 'samsung'),
+  'aliexpress-global': _Brand(Color(0xFFE62E04), Color(0xFFE62E04), _w, Color(0xFFE62E04), Color(0xFFE62E04), _w),
+  'booking-com-north-america': _Brand(Color(0xFF003580), Color(0xFF0071C2), _w, Color(0xFF003580), Color(0xFF003580), _w),
+  'temu': _Brand(Color(0xFFFB7701), Color(0xFFFB7701), _w, Color(0xFFFB7701), Color(0xFFFB7701), _w),
+  'hp-us': _Brand(Color(0xFF0096D6), Color(0xFF0096D6), _w, Color(0xFF0096D6), Color(0xFF0096D6), _w),
+  'godaddy-com': _Brand(Color(0xFF111111), Color(0xFF111111), _w, Color(0xFF111111), Color(0xFF111111), _w),
+  'sony': _Brand(Color(0xFF000000), Color(0xFF000000), _w, Color(0xFF000000), Color(0xFF000000), _w),
+  'home-cook-groupe-seb-brands-all-clad-krups-rowenta-t-fal':
+      _Brand(Color(0xFFE2001A), Color(0xFFE2001A), _w, Color(0xFFE2001A), Color(0xFFE2001A), _w, 'cookware'),
+  'coleman': _Brand(Color(0xFFD2232A), Color(0xFFD2232A), _w, Color(0xFFD2232A), Color(0xFFD2232A), _w),
+  'marmot': _Brand(Color(0xFFE31837), Color(0xFFE31837), _w, Color(0xFFE31837), Color(0xFFE31837), _w),
+  'marshall-headphones-us': _Brand(Color(0xFF000000), Color(0xFF000000), _w, Color(0xFF000000), Color(0xFF000000), Color(0xFFC8A45D)),
+  'verizon-home-internet': _Brand(Color(0xFFEE0000), Color(0xFF000000), _w, Color(0xFF000000), _w, Color(0xFFEE0000)),
+  'vevor': _Brand(Color(0xFFF15A22), Color(0xFFF15A22), _w, Color(0xFFF15A22), Color(0xFFF15A22), _w),
+  'singer-sewing-machines': _Brand(Color(0xFFD71920), Color(0xFFD71920), _w, Color(0xFFD71920), Color(0xFFD71920), _w),
+};
 
 int _hash(String s) {
   var h = 7;
@@ -127,7 +145,10 @@ class StoreLook {
     required this.cover,
     required this.thumbs,
     required this.roundTile,
-    required this.filledTile,
+    required this.tileBg,
+    required this.tileFg,
+    required this.nameColor,
+    required this.official,
   });
 
   final Color brand;
@@ -143,12 +164,16 @@ class StoreLook {
   final List<String> thumbs;
 
   final bool roundTile;
-  final bool filledTile;
+  final Color tileBg;
+  final Color tileFg;
 
-  LinearGradient get gradient => LinearGradient(colors: [shade(brand, 0.45), brand]);
+  /// Colour of the store name on white (the brand colour for well-known stores, ink otherwise).
+  final Color nameColor;
 
-  Color get tileBg => filledTile ? brand : Colors.white;
-  Color get tileFg => filledTile ? Colors.white : brand;
+  /// True when the colours are the store's official brand colours.
+  final bool official;
+
+  LinearGradient get gradient => LinearGradient(colors: [shade(brand, official ? 0.5 : 0.45), brand]);
 
   static final _cache = <String, StoreLook>{};
 
@@ -161,22 +186,26 @@ class StoreLook {
     return _cache.putIfAbsent(key, () {
       final h = _hash(name);
       final cat = SiteCategory.guess([categoryText, name]);
-      final known = _known[slug];
-      final brand = known?.$1 ?? _palette[h % _palette.length];
+      final known = _brands[slug];
+      final brand = known?.brand ?? _palette[h % _palette.length];
       final pool = cat.photos;
-      final coverName = known?.$3 ?? pool[(h >> 3) % pool.length];
+      final coverName = known?.cover ?? pool[(h >> 3) % pool.length];
+      final filled = (h >> 6) % 2 == 0;
       final rest = [...pool, ...SiteCategory.all.expand((c) => c.photos)].toSet().where((p) => p != coverName).toList();
       final k = h % rest.length;
       return StoreLook._(
         brand: brand,
-        button: _knownButton[slug] ?? brand,
-        buttonText: known?.$2 ?? Colors.white,
+        button: known?.button ?? brand,
+        buttonText: known?.buttonText ?? Colors.white,
         initials: initials(name),
         category: cat,
         cover: SiteCategory.photoPath(coverName),
         thumbs: [rest[k], rest[(k + 2) % rest.length], rest[(k + 5) % rest.length]].map(SiteCategory.photoPath).toList(),
-        roundTile: (h >> 5) % 2 == 0,
-        filledTile: known == null && (h >> 6) % 2 == 0,
+        roundTile: known == null && (h >> 5) % 2 == 0,
+        tileBg: known?.tileBg ?? (filled ? brand : Colors.white),
+        tileFg: known?.tileFg ?? (filled ? Colors.white : brand),
+        nameColor: known?.name ?? const Color(0xFF12203A),
+        official: known != null,
       );
     });
   }

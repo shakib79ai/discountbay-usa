@@ -155,7 +155,7 @@ class _StoreScreenState extends State<StoreScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
                         sliver: SliverGrid(
                           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 268),
+                              crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 318),
                           delegate: SliverChildBuilderDelegate(
                             (_, i) => DealCard(offer: shown[i], onOpen: () => showOfferSheet(context, shown[i], fromStorePage: true)),
                             childCount: shown.length,
@@ -209,7 +209,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     final list = s.data ?? const <Store>[];
                     if (list.isEmpty) return const SizedBox(height: 4);
                     return SizedBox(
-                      height: 132,
+                      height: 310,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: DB.gutter),

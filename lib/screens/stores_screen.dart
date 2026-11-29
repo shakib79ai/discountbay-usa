@@ -133,12 +133,12 @@ class _StoresScreenState extends State<StoresScreen> {
                   final list = s.data ?? const <Store>[];
                   if (list.isEmpty) return const SizedBox(height: 8);
                   return SizedBox(
-                    height: 132,
+                    height: 310,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
                       itemCount: list.length > 8 ? 8 : list.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
                       itemBuilder: (_, i) => StoreFeatureCard(store: list[i], onTap: () => _open(list[i])),
                     ),
                   );

@@ -65,25 +65,26 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               }
               final cats = (s.data ?? const <StoreCategory>[]).where((c) => _q.isEmpty || c.name.toLowerCase().contains(_q)).toList();
               if (cats.isEmpty) return const SliverToBoxAdapter(child: EmptyNote('No category matches — try another word.'));
+              Widget tile(StoreCategory c, {bool large = false}) => CategoryPhotoTile(
+                    label: c.name,
+                    meta: c.storeCount > 0 ? '${c.storeCount} stores' : 'Explore stores',
+                    photo: SiteCategory.guess([c.name]).photo,
+                    url: c.imageUrl,
+                    large: large,
+                    onTap: () => Navigator.of(context).push(CategoryScreen.route(c)),
+                  );
+              // First category as a wide tile, the rest in a two-column grid of big photo tiles.
               return SliverPadding(
                 padding: EdgeInsets.fromLTRB(DB.gutter, 14, DB.gutter, MediaQuery.paddingOf(context).bottom + 24),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 150),
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) {
-                      final c = cats[i];
-                      return CategoryPhotoTile(
-                        label: c.name,
-                        meta: c.storeCount > 0 ? '${c.storeCount} stores' : 'Explore stores',
-                        photo: SiteCategory.guess([c.name]).photo,
-                        url: c.imageUrl,
-                        onTap: () => Navigator.of(context).push(CategoryScreen.route(c)),
-                      );
-                    },
-                    childCount: cats.length,
+                sliver: SliverMainAxisGroup(slivers: [
+                  SliverToBoxAdapter(child: SizedBox(height: 210, child: tile(cats.first, large: true))),
+                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                  SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 176),
+                    delegate: SliverChildBuilderDelegate((_, i) => tile(cats[i + 1]), childCount: cats.length - 1),
                   ),
-                ),
+                ]),
               );
             },
           ),

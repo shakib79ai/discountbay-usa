@@ -8,7 +8,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../theme/identity.dart';
 import '../theme/tokens.dart';
-import '../widgets/brand_logo.dart';
+import '../widgets/bold.dart';
 import '../widgets/offer_sheet.dart';
 import '../widgets/shop.dart';
 import 'account_screen.dart';
@@ -18,7 +18,8 @@ import 'shell.dart';
 import 'store_screen.dart';
 import 'top_offers_screen.dart';
 
-/// Home: search, hero slider, category photos, featured stores, top deals, product deals, FAQ, alerts.
+/// Home in the big, bold design: red gradient top with search, quick chips and campaign cards,
+/// tall deal cards, promo strip, green deals band, category tiles, store banners, FAQ and alerts.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -57,49 +58,120 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openStore(String slug) => Navigator.of(context).push(StoreScreen.route(slug));
 
+  void _openOffer(Offer o) => showOfferSheet(context, o);
+  void _topDeals(OfferFilter f) => Navigator.of(context).push(TopOffersScreen.route(f));
+
+  /// One offer per store, biggest savings first.
+  List<Offer> _distinct(List<Offer> items, int n) {
+    final sorted = [...items]..sort((a, b) => savePercent(b).compareTo(savePercent(a)));
+    final seen = <String>{};
+    return sorted.where((o) => seen.add(o.storeSlug)).take(n).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(child: _Header(onSearch: () => Navigator.of(context).push(SearchScreen.route()))),
+          // Red gradient top: search, quick chips, campaign cards.
+          SliverToBoxAdapter(
+            child: HomeTopGradient(
+              child: Padding(
+                padding: EdgeInsets.only(top: top + 10, bottom: 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
+                    child: Row(children: [
+                      Expanded(child: BigSearchBar(onTap: () => Navigator.of(context).push(SearchScreen.route()))),
+                      const SizedBox(width: 10),
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: 'Account',
+                          iconSize: 26,
+                          padding: const EdgeInsets.all(14),
+                          onPressed: () => Navigator.of(context).push(AccountScreen.route()),
+                          icon: const Icon(Icons.person_outline_rounded, color: DB.ink),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  SizedBox(
+                    height: 64,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(DB.gutter, 14, DB.gutter, 4),
+                      children: [
+                        QuickChip(season, bg: const Color(0xFFFF6A00), onTap: () => _topDeals(OfferFilter.all)),
+                        const SizedBox(width: 10),
+                        QuickChip('Codes', bg: const Color(0xFF5B2BD6), onTap: () => _topDeals(OfferFilter.codes)),
+                        const SizedBox(width: 10),
+                        QuickChip('Ending soon', bg: DB.ink, onTap: () => _topDeals(OfferFilter.endingSoon)),
+                        const SizedBox(width: 10),
+                        QuickChip('All stores', bg: Colors.white, fg: const Color(0xFF1D4ED8), onTap: () => Shell.switchTab(context, 1)),
+                        const SizedBox(width: 10),
+                        QuickChip('Categories', bg: const Color(0xFF0F7B5F), onTap: () => Shell.switchTab(context, 2)),
+                      ],
+                    ),
+                  ),
+                  FutureBuilder<Paged<Offer>>(
+                    future: _heroOffers,
+                    builder: (_, s) {
+                      final items = s.data?.items ?? const <Offer>[];
+                      if (items.isEmpty) return const SizedBox(height: 440, child: Loading());
+                      final best = _distinct(items, 3);
+                      final maxSave = items.map(savePercent).fold<int>(0, (a, b) => a > b ? a : b);
+                      return _CampaignCarousel(children: [
+                        CampaignCard(
+                          kicker: '$season deals are here',
+                          headline: maxSave > 0 ? 'Save up to $maxSave% at top stores' : 'Top deals at top stores',
+                          photo: offerPhoto(best.first),
+                          photoUrl: best.first.imageUrl,
+                          cta: 'Shop ${items.length} live deals →',
+                          onTap: () => _topDeals(OfferFilter.all),
+                        ),
+                        LowestPricesCard(offers: best.take(2).toList(), onOpen: _openOffer),
+                        if (best.length > 2)
+                          CampaignCard(
+                            kicker: best[2].storeName,
+                            headline: offerValue(best[2]) == 'Deal' ? best[2].title : 'Save ${offerValue(best[2])}',
+                            photo: offerPhoto(best[2]),
+                            photoUrl: best[2].imageUrl,
+                            cta: 'Open ${best[2].storeName} →',
+                            colors: [StoreLook.forOffer(best[2]).brand, shade(StoreLook.forOffer(best[2]).brand, 0.6)],
+                            onTap: () => _openStore(best[2].storeSlug),
+                          ),
+                      ]);
+                    },
+                  ),
+                ]),
+              ),
+            ),
+          ),
 
-          // Hero slider: the biggest current offers, each in its store's colours.
+          // Tall cards: one big title, one photo, one red label each.
           SliverToBoxAdapter(
             child: FutureBuilder<Paged<Offer>>(
               future: _heroOffers,
               builder: (_, s) {
-                final items = [...(s.data?.items ?? const <Offer>[])]..sort((a, b) => savePercent(b).compareTo(savePercent(a)));
-                final seen = <String>{};
-                final slides = items.where((o) => seen.add(o.storeSlug)).take(3).toList();
-                if (slides.isEmpty) return const SizedBox(height: 8);
-                return _HeroSlider(offers: slides, onOpen: (o) => _openStore(o.storeSlug));
-              },
-            ),
-          ),
-
-          SliverToBoxAdapter(
-            child: SectionTitle('Shop by category', action: 'See all', onAction: () => Shell.switchTab(context, 2)),
-          ),
-          SliverToBoxAdapter(
-            child: FutureBuilder<List<StoreCategory>>(
-              future: _categories,
-              builder: (_, s) {
-                final cats = s.data ?? const <StoreCategory>[];
-                if (cats.isEmpty) return const SizedBox(height: 96, child: Loading());
+                final picks = _distinct(s.data?.items ?? const <Offer>[], 4);
+                if (picks.isEmpty) return const SizedBox.shrink();
+                const titles = ['Biggest savings today', 'Top picks for you', 'Popular right now', 'Don’t miss these'];
                 return SizedBox(
-                  height: 104,
+                  height: 346,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: cats.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 4),
-                    itemBuilder: (_, i) => CategoryCircle(
-                      label: cats[i].name,
-                      photo: SiteCategory.guess([cats[i].name]).photo,
-                      url: cats[i].imageUrl,
-                      onTap: () => Navigator.of(context).push(CategoryScreen.route(cats[i])),
+                    padding: const EdgeInsets.fromLTRB(DB.gutter, 16, DB.gutter, 4),
+                    itemCount: picks.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (_, i) => TallDealCard(
+                      title: i == 0 ? titles[0] : 'Hot at ${picks[i].storeName}',
+                      subtitle: i == 0 ? null : titles[i],
+                      offer: picks[i],
+                      onTap: () => i == 0 ? _openOffer(picks[i]) : _openStore(picks[i].storeSlug),
                     ),
                   ),
                 );
@@ -108,74 +180,98 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
 
           SliverToBoxAdapter(
-            child: SectionTitle('Featured stores', action: 'All stores', onAction: () => Shell.switchTab(context, 1)),
+            child: PromoStrip(
+              text: 'New offers added every day',
+              photos: [SiteCategory.photoPath('cookware'), SiteCategory.photoPath('watch')],
+              onTap: () => _topDeals(OfferFilter.all),
+            ),
           ),
+
+          // Dark green band of large deal cards.
+          SliverToBoxAdapter(
+            child: FutureBuilder<Paged<Offer>>(
+              future: _offers,
+              builder: (_, s) {
+                final offers = (s.data?.items ?? const <Offer>[]).take(6).toList();
+                if (s.connectionState != ConnectionState.done) return const SizedBox(height: 200, child: Loading());
+                if (offers.isEmpty) return const SizedBox.shrink();
+                return Container(
+                  margin: const EdgeInsets.only(top: 18),
+                  color: const Color(0xFF173C33),
+                  padding: const EdgeInsets.only(bottom: 22),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    BigSectionTitle('$season deals you might like', action: 'See all', light: true, onAction: () => _topDeals(_filter)),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 300),
+                      itemCount: offers.length,
+                      itemBuilder: (_, i) => BigDealCard(offer: offers[i], onOpen: () => _openOffer(offers[i])),
+                    ),
+                  ]),
+                );
+              },
+            ),
+          ),
+
+          // Category photo tiles: one wide, then a two-column grid.
+          SliverToBoxAdapter(child: BigSectionTitle('Shop by category', action: 'See all', onAction: () => Shell.switchTab(context, 2))),
+          SliverToBoxAdapter(
+            child: FutureBuilder<List<StoreCategory>>(
+              future: _categories,
+              builder: (_, s) {
+                final cats = (s.data ?? const <StoreCategory>[]).take(9).toList();
+                if (cats.isEmpty) return const SizedBox(height: 200, child: Loading());
+                Widget tile(StoreCategory c, {bool large = false}) => CategoryPhotoTile(
+                      label: c.name,
+                      meta: c.storeCount > 0 ? '${c.storeCount} stores' : 'Explore stores',
+                      photo: SiteCategory.guess([c.name]).photo,
+                      url: c.imageUrl,
+                      large: large,
+                      onTap: () => Navigator.of(context).push(CategoryScreen.route(c)),
+                    );
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
+                  child: Column(children: [
+                    SizedBox(height: 210, width: double.infinity, child: tile(cats.first, large: true)),
+                    const SizedBox(height: 12),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 1.05,
+                      padding: EdgeInsets.zero,
+                      children: [for (final c in cats.skip(1)) tile(c)],
+                    ),
+                  ]),
+                );
+              },
+            ),
+          ),
+
+          SliverToBoxAdapter(child: BigSectionTitle('Featured stores', action: 'All stores', onAction: () => Shell.switchTab(context, 1))),
           SliverToBoxAdapter(
             child: FutureBuilder<List<Store>>(
               future: _stores,
               builder: (_, s) {
                 final stores = s.data ?? const <Store>[];
-                if (stores.isEmpty) return const SizedBox(height: 140, child: Loading());
+                if (stores.isEmpty) return const SizedBox(height: 300, child: Loading());
                 return SizedBox(
-                  height: 132,
+                  height: 310,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
+                    padding: const EdgeInsets.fromLTRB(DB.gutter, 0, DB.gutter, 10),
                     itemCount: stores.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
                     itemBuilder: (_, i) => StoreFeatureCard(store: stores[i], onTap: () => _openStore(stores[i].slug)),
                   ),
                 );
               },
             ),
-          ),
-
-          SliverToBoxAdapter(
-            child: SectionTitle('Today’s top deals',
-                action: 'See all', onAction: () => Navigator.of(context).push(TopOffersScreen.route(_filter))),
-          ),
-          SliverToBoxAdapter(
-            child: PillRow<OfferFilter>(
-              values: OfferFilter.values,
-              selected: _filter,
-              label: (f) => switch (f) {
-                OfferFilter.all => 'All',
-                OfferFilter.codes => 'Codes',
-                OfferFilter.deals => 'Deals',
-                OfferFilter.endingSoon => 'Ending soon',
-              },
-              onSelected: (f) => setState(() {
-                _filter = f;
-                _offers = _repo.topOffers(filter: f);
-              }),
-            ),
-          ),
-          FutureBuilder<Paged<Offer>>(
-            future: _offers,
-            builder: (_, s) {
-              if (s.connectionState != ConnectionState.done) return const SliverToBoxAdapter(child: Loading());
-              final offers = (s.data?.items ?? const <Offer>[]).take(6).toList();
-              if (offers.isEmpty) return const SliverToBoxAdapter(child: EmptyNote('No deals here right now.'));
-              return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(DB.gutter, 12, DB.gutter, 0),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    mainAxisExtent: 268,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => DealCard(
-                      offer: offers[i],
-                      onOpen: () => showOfferSheet(context, offers[i]),
-                      onStore: () => _openStore(offers[i].storeSlug),
-                    ),
-                    childCount: offers.length,
-                  ),
-                ),
-              );
-            },
           ),
 
           SliverToBoxAdapter(
@@ -185,15 +281,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 final hot = s.data ?? const <Offer>[];
                 if (hot.isEmpty) return const SizedBox.shrink();
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const SectionTitle('Hot product deals', subtitle: 'Picked from our store partners'),
+                  const BigSectionTitle('Hot product deals'),
                   SizedBox(
-                    height: 210,
+                    height: 230,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
                       itemCount: hot.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 10),
-                      itemBuilder: (_, i) => _ProductDeal(offer: hot[i], onOpen: () => showOfferSheet(context, hot[i])),
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) => _ProductDeal(offer: hot[i], onOpen: () => _openOffer(hot[i])),
                     ),
                   ),
                 ]);
@@ -201,7 +297,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          const SliverToBoxAdapter(child: SectionTitle('Questions? We’ve got answers')),
+          SliverToBoxAdapter(child: BigSectionTitle('Popular stores', action: 'See all', onAction: () => Shell.switchTab(context, 1))),
+          FutureBuilder<List<Store>>(
+            future: _stores,
+            builder: (_, s) {
+              final stores = (s.data ?? const <Store>[]).take(6).toList();
+              if (stores.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+              return SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: DB.gutter),
+                sliver: SliverList.separated(
+                  itemCount: stores.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => StoreListCard(store: stores[i], onTap: () => _openStore(stores[i].slug)),
+                ),
+              );
+            },
+          ),
+
+          const SliverToBoxAdapter(child: BigSectionTitle('Questions? We’ve got answers')),
           const SliverToBoxAdapter(child: FaqSection()),
           const SliverToBoxAdapter(child: _AlertsBanner()),
           SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24)),
@@ -211,56 +324,26 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.onSearch});
-  final VoidCallback onSearch;
+/// Swipeable row of tall campaign cards with page dots.
+class _CampaignCarousel extends StatefulWidget {
+  const _CampaignCarousel({required this.children});
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: DB.ink,
-      padding: EdgeInsets.fromLTRB(DB.gutter, MediaQuery.paddingOf(context).top + 10, 8, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          const BrandLogo.horizontal(height: 30, onDark: true),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Account',
-            onPressed: () => Navigator.of(context).push(AccountScreen.route()),
-            icon: const Icon(Icons.account_circle_outlined, color: Colors.white, size: 28),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: SearchBox(hint: 'Search stores, brands, products', readOnly: true, onTap: onSearch),
-        ),
-      ]),
-    );
-  }
+  State<_CampaignCarousel> createState() => _CampaignCarouselState();
 }
 
-class _HeroSlider extends StatefulWidget {
-  const _HeroSlider({required this.offers, required this.onOpen});
-  final List<Offer> offers;
-  final ValueChanged<Offer> onOpen;
-
-  @override
-  State<_HeroSlider> createState() => _HeroSliderState();
-}
-
-class _HeroSliderState extends State<_HeroSlider> {
-  final _page = PageController();
+class _CampaignCarouselState extends State<_CampaignCarousel> {
+  final _page = PageController(viewportFraction: 0.88);
   int _index = 0;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!_page.hasClients || widget.offers.length < 2) return;
-      _page.animateToPage((_index + 1) % widget.offers.length,
-          duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!_page.hasClients || widget.children.length < 2) return;
+      _page.animateToPage((_index + 1) % widget.children.length, duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
     });
   }
 
@@ -272,74 +355,32 @@ class _HeroSliderState extends State<_HeroSlider> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(children: [
-      SizedBox(
-        height: 186,
-        child: PageView.builder(
-          controller: _page,
-          itemCount: widget.offers.length,
-          onPageChanged: (i) => setState(() => _index = i),
-          itemBuilder: (_, i) {
-            final o = widget.offers[i];
-            final look = StoreLook.forOffer(o);
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(DB.gutter, 14, DB.gutter, 0),
-              child: Material(
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => widget.onOpen(o),
-                  child: FadedCover(
-                    gradient: look.gradient,
-                    photo: offerPhoto(o),
-                    url: o.imageUrl,
-                    widthFactor: 0.72,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: FractionallySizedBox(
-                        widthFactor: 0.62,
-                        alignment: Alignment.centerLeft,
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(5)),
-                            child: Text(o.storeName.toUpperCase(), maxLines: 1, style: DB.label(9, color: DB.ink)),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(offerValue(o) == 'Deal' ? 'Top deal' : 'Save ${offerValue(o)}',
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: DB.headline(22, color: Colors.white)),
-                          const SizedBox(height: 4),
-                          Text(o.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DB.body(11.5, color: Colors.white.withValues(alpha: 0.88), weight: FontWeight.w600)),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                            child: Text('Shop now →', style: DB.body(11.5, weight: FontWeight.w800)),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-      const SizedBox(height: 8),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (var i = 0; i < widget.offers.length; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            width: i == _index ? 22 : 7,
-            height: 7,
-            decoration: BoxDecoration(color: i == _index ? DB.ink : const Color(0xFFC5D1DF), borderRadius: BorderRadius.circular(4)),
+  Widget build(BuildContext context) => Column(children: [
+        SizedBox(
+          height: 444,
+          child: PageView.builder(
+            controller: _page,
+            padEnds: false,
+            itemCount: widget.children.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (_, i) => Padding(
+              padding: EdgeInsets.fromLTRB(i == 0 ? DB.gutter : 6, 14, 6, 0),
+              child: widget.children[i],
+            ),
           ),
-      ]),
-    ]);
-  }
+        ),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < widget.children.length; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == _index ? 22 : 7,
+              height: 7,
+              decoration: BoxDecoration(color: i == _index ? DB.ink : const Color(0xFFC5D1DF), borderRadius: BorderRadius.circular(4)),
+            ),
+        ]),
+      ]);
 }
 
 class _ProductDeal extends StatelessWidget {

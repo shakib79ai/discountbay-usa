@@ -404,7 +404,7 @@ class BackSquare extends StatelessWidget {
 
 /// Product-style deal card for 2-column grids: photo, badge, heart, store, title, value, Get deal.
 class DealCard extends StatelessWidget {
-  const DealCard({super.key, required this.offer, required this.onOpen, this.onStore, this.photoHeight = 120});
+  const DealCard({super.key, required this.offer, required this.onOpen, this.onStore, this.photoHeight = 150});
 
   final Offer offer;
   final VoidCallback onOpen;
@@ -424,9 +424,9 @@ class DealCard extends StatelessWidget {
           height: photoHeight,
           child: Stack(fit: StackFit.expand, children: [
             GestureDetector(onTap: onOpen, child: Photo(url: offer.imageUrl, fallback: offerPhoto(offer))),
-            Positioned(left: 8, top: 8, child: SaleBadge(offerBadge(offer), size: 9.5)),
+            Positioned(left: 8, top: 8, child: SaleBadge(offerBadge(offer), size: 12, color: const Color(0xFFC7183A))),
             Positioned(right: 6, top: 6, child: SaveHeart(offer: offer, size: 34)),
-            if (soon) Positioned(left: 8, bottom: 8, child: SaleBadge('⏱ $ends', color: DB.ink, size: 9)),
+            if (soon) Positioned(left: 8, bottom: 8, child: SaleBadge('⏱ $ends', color: DB.ink, size: 11)),
           ]),
         ),
         Expanded(
@@ -436,11 +436,11 @@ class DealCard extends StatelessWidget {
               GestureDetector(onTap: onStore, child: StoreChip(name: offer.storeName, look: look)),
               const SizedBox(height: 5),
               Expanded(
-                child: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DB.heading(12.5, weight: FontWeight.w700)),
+                child: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DB.heading(14.5, weight: FontWeight.w700)),
               ),
-              Text(offerValue(offer), style: DB.headline(14, color: DB.price)),
+              Text(offerValue(offer), style: DB.heading(19, color: DB.price, weight: FontWeight.w800).copyWith(letterSpacing: -0.3)),
               const SizedBox(height: 6),
-              SolidButton(offer.kind == OfferKind.code ? 'Get code' : 'Get deal', onPressed: onOpen, height: 34),
+              SolidButton(offer.kind == OfferKind.code ? 'Get code' : 'Get deal', onPressed: onOpen, height: 40),
             ]),
           ),
         ),
@@ -481,7 +481,7 @@ class DealRow extends StatelessWidget {
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(offerValue(offer), style: DB.headline(14, color: DB.price)),
+                    Text(offerValue(offer), style: DB.heading(19, color: DB.price, weight: FontWeight.w800).copyWith(letterSpacing: -0.3)),
                     Text(ends, style: DB.body(10.5, color: soon ? const Color(0xFFC2410C) : DB.muted, weight: FontWeight.w700)),
                   ]),
                 ),
@@ -497,9 +497,17 @@ class DealRow extends StatelessWidget {
 
 // ------------------------------------------------------------------ store cards
 
-/// Wide card for horizontal "Featured stores" rows.
+/// Headline for a store banner: a short "about" line from the API, otherwise the offer count.
+String storeHeadline(Store s) {
+  final a = (s.about ?? '').trim();
+  if (a.isNotEmpty && a.length <= 42) return a;
+  return s.offerCount > 0 ? 'Shop ${s.offerCount} verified offers' : 'Verified deals & codes';
+}
+
+/// Big photo banner for "Featured stores": headline over the photo, logo, name on a white
+/// label in the brand colour, and a Shop button in the store's own button colour.
 class StoreFeatureCard extends StatelessWidget {
-  const StoreFeatureCard({super.key, required this.store, required this.onTap, this.width = 230});
+  const StoreFeatureCard({super.key, required this.store, required this.onTap, this.width = 300});
   final Store store;
   final VoidCallback onTap;
   final double width;
@@ -510,58 +518,86 @@ class StoreFeatureCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: look.brand,
+        borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
+        elevation: 4,
+        shadowColor: const Color(0x4012203A),
         child: InkWell(
           onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: DB.border)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(
-                height: 84,
-                child: FadedCover(
-                  gradient: look.gradient,
-                  photo: look.cover,
-                  url: cardUrl(store.coverUrl),
-                  widthFactor: 0.8,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: SizedBox(
-                        width: width * 0.5,
-                        child: Text(look.category.label, maxLines: 2, style: DB.heading(11.5, color: Colors.white)),
+          child: Stack(fit: StackFit.expand, children: [
+            Photo(url: cardUrl(store.coverUrl), fallback: look.cover),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [const Color(0x0D000000), const Color(0x40000000), shade(look.brand, 0.35).withValues(alpha: 0.95)],
+                  stops: const [0, 0.4, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              top: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(99)),
+                child: Text('${store.offerCount} offers', style: DB.body(12.5, weight: FontWeight.w800)),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(storeHeadline(store),
+                    maxLines: 3,
+                    style: DB.heading(26, color: Colors.white).copyWith(height: 1.04, letterSpacing: -0.8,
+                        shadows: const [Shadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 2))])),
+                const SizedBox(height: 14),
+                Row(children: [
+                  StoreBadge(look: look, logoUrl: store.logoUrl, size: 58, ring: 2),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
+                        child: Text(store.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DB.heading(18, color: look.nameColor, weight: FontWeight.w900).copyWith(letterSpacing: -0.4, height: 1.2)),
                       ),
-                    ),
+                      const SizedBox(height: 4),
+                      Text(look.category.label,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: DB.body(12, color: Colors.white.withValues(alpha: 0.9), weight: FontWeight.w600)),
+                    ]),
                   ),
-                ),
-              ),
-              Transform.translate(
-                offset: const Offset(0, -20),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    StoreBadge(look: look, logoUrl: store.logoUrl, size: 44, ring: 2),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: DB.heading(14)),
-                        Text('${store.offerCount} offers', style: DB.body(11, color: DB.muted)),
-                      ]),
+                  const SizedBox(width: 8),
+                  Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: look.button,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2),
                     ),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
+                    child: Text('Shop', style: DB.body(14.5, color: look.buttonText, weight: FontWeight.w800)),
+                  ),
+                ]),
+              ]),
+            ),
+          ]),
         ),
       ),
     );
   }
 }
 
-/// List card for the Stores tab and category pages: cover photo + tile on the left.
+/// Banner card for store lists (home "Popular stores", Stores tab, category pages, search, saved):
+/// photo faded into the brand colour with the headline, then logo, name in the brand colour and Visit.
 class StoreListCard extends StatelessWidget {
   const StoreListCard({super.key, required this.store, required this.onTap, this.trailing});
   final Store store;
@@ -573,48 +609,70 @@ class StoreListCard extends StatelessWidget {
     final look = StoreLook.of(store);
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
+      elevation: 2,
+      shadowColor: const Color(0x2612203A),
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          height: 112,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: DB.border)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              width: 100,
-              child: Stack(fit: StackFit.expand, children: [
-                DecoratedBox(decoration: BoxDecoration(gradient: look.gradient)),
-                Opacity(opacity: 0.85, child: Photo(url: cardUrl(store.coverUrl), fallback: look.cover)),
-                Positioned(left: 10, bottom: 10, child: StoreBadge(look: look, logoUrl: store.logoUrl, size: 42, ring: 2)),
-              ]),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 140,
+            child: Stack(fit: StackFit.expand, children: [
+              ColoredBox(color: look.brand),
+              Photo(url: cardUrl(store.coverUrl), fallback: look.cover),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [shade(look.brand, 0.7), look.brand.withValues(alpha: 0.94), look.brand.withValues(alpha: 0)],
+                    stops: const [0, 0.38, 0.78],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                top: 18,
+                right: 140,
+                child: Text(storeHeadline(store),
+                    maxLines: 3, style: DB.heading(23, color: Colors.white).copyWith(height: 1.04, letterSpacing: -0.7)),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Transform.translate(offset: const Offset(0, -18), child: StoreBadge(look: look, logoUrl: store.logoUrl, size: 64, ring: 3)),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(look.category.label.toUpperCase(), style: DB.label(9)),
-                  const SizedBox(height: 2),
-                  Text(store.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: DB.heading(14)),
-                  const Spacer(),
-                  Row(children: [
-                    Expanded(
-                      child: Text(trailing ?? '${store.offerCount} ${store.offerCount == 1 ? 'offer' : 'offers'}',
-                          style: DB.body(11.5, color: DB.muted, weight: FontWeight.w600)),
-                    ),
-                    Container(
-                      height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: look.button, borderRadius: BorderRadius.circular(8)),
-                      child: Text('Open', style: DB.body(11.5, color: look.buttonText, weight: FontWeight.w800)),
-                    ),
-                  ]),
+                  const SizedBox(height: 12),
+                  Text(store.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DB.heading(21, color: look.nameColor, weight: FontWeight.w900).copyWith(letterSpacing: -0.5)),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                          text: trailing ?? '${store.offerCount} ${store.offerCount == 1 ? 'offer' : 'offers'}',
+                          style: DB.body(13, color: look.official ? look.nameColor : look.brand, weight: FontWeight.w800)),
+                      TextSpan(text: ' · ${look.category.label}', style: DB.body(13, color: DB.muted, weight: FontWeight.w600)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ]),
               ),
-            ),
-          ]),
-        ),
+              const SizedBox(width: 10),
+              Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: look.button, borderRadius: BorderRadius.circular(22)),
+                child: Text('Visit', style: DB.body(15, color: look.buttonText, weight: FontWeight.w800)),
+              ),
+            ]),
+          ),
+        ]),
       ),
     );
   }
@@ -659,7 +717,8 @@ class CategoryCircle extends StatelessWidget {
 
 /// Photo tile with the name over a dark fade (Categories tab grid).
 class CategoryPhotoTile extends StatelessWidget {
-  const CategoryPhotoTile({super.key, required this.label, required this.meta, required this.photo, required this.onTap, this.url, this.badge});
+  const CategoryPhotoTile(
+      {super.key, required this.label, required this.meta, required this.photo, required this.onTap, this.url, this.badge, this.large = false});
   final String label;
   final String meta;
   final String photo;
@@ -667,35 +726,52 @@ class CategoryPhotoTile extends StatelessWidget {
   final String? badge;
   final VoidCallback onTap;
 
+  /// The wide first tile with a bigger title and an Explore button.
+  final bool large;
+
   @override
   Widget build(BuildContext context) {
     return Material(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
+      elevation: 2,
+      shadowColor: const Color(0x2612203A),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Stack(fit: StackFit.expand, children: [
           Photo(url: cardUrl(url), fallback: photo),
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
-                colors: [Color(0xB8000000), Color(0x00000000)],
-                stops: [0, 0.6],
+                colors: [shade(SiteCategory.guess([label]).color, 0.55).withValues(alpha: 0.93), const Color(0x00000000)],
+                stops: const [0, 0.7],
               ),
             ),
           ),
           if (badge != null) Positioned(right: 8, top: 8, child: SaleBadge(badge!, size: 9)),
           Positioned(
-            left: 12,
-            right: 12,
-            bottom: 10,
+            left: 14,
+            right: 14,
+            bottom: 13,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: DB.heading(15, color: Colors.white)),
-              Text(meta, style: DB.body(11, color: Colors.white.withValues(alpha: 0.9), weight: FontWeight.w600)),
+              Text(label,
+                  style: DB.heading(large ? 30 : 20, color: Colors.white).copyWith(height: 1.05, letterSpacing: large ? -1 : -0.5)),
+              const SizedBox(height: 3),
+              Text(meta, style: DB.body(12.5, color: Colors.white.withValues(alpha: 0.92), weight: FontWeight.w600)),
             ]),
           ),
+          if (large)
+            Positioned(
+              right: 14,
+              bottom: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                child: Text('Explore →', style: DB.body(14, weight: FontWeight.w800)),
+              ),
+            ),
         ]),
       ),
     );
